@@ -87,3 +87,90 @@ it, since fix #2's "shift up one line" was a rough verbal estimate while this on
 a precise landmark-based measurement from his own screen, so trusting the more
 precise instruction over the earlier approximate one is the right call — but it's
 still worth him confirming it looks right now.
+
+## 2026-08-31 — Phase 2: Supabase auth, scores, leaderboard
+
+**Asked:** Plan and build Phase 2 — Google sign-in via Supabase, `profiles` +
+`game_scores` tables with RLS, personal best routed to Supabase when signed in and
+localStorage when not, a global leaderboard page, and the schema as
+version-controlled migration files. Started in plan mode per project rules. Mid-build
+Jacob changed the leaderboard from public to logged-in-students-only.
+
+**Planning:** An Explore subagent mapped every Phase 1 seam (the `useGameRound`
+timer effect, `lib/highScore.ts`, `ResultModal` props, the single-screen `App.tsx`,
+tsconfig/oxlint quirks). A Plan subagent then designed the auth context, the async
+score-store abstraction, the router split, and the SQL. Four real decisions were put
+to Jacob rather than guessed: router (React Router — two static routes, no data/loader
+needs); how migrations get applied (Supabase CLI as a devDependency, `db push` to a
+hosted project); leaderboard visibility; and whether `game_scores` stores every
+round or just a personal best (every round; the leaderboard view derives the best).
+One clarification loop: Jacob asked what "router" / "React" / "TanStack" even meant,
+so those were explained before re-asking. He first chose a public leaderboard, then
+during the build switched it to logged-in-students-only — RLS reads and the view
+grant were tightened from `anon` to `authenticated` and the page got a sign-in gate.
+
+**Built:**
+- Packages: `@supabase/supabase-js`, `react-router` (v8 — the `react-router` package
+  name is correct for v7+), `supabase` CLI as a devDependency. `npx supabase init`.
+- `supabase/migrations/20260831120000_init_profiles_scores_leaderboard.sql`:
+  `profiles` (trigger-filled from Google metadata via a `security definer`
+  `handle_new_user()` with `search_path = ''`), `game_scores` (checks:
+  `correct >= 0`, `total >= correct`; RLS: insert-own, read for `authenticated`),
+  and a `leaderboard` view (`distinct on (user_id)` best row,
+  `security_invoker = true`, granted to `authenticated` only) with no outer ORDER BY
+  — the client does the final correct-desc / accuracy-desc sort.
+- `src/lib/supabase.ts` — client with a module-scope guard that throws a named,
+  actionable error if either `VITE_SUPABASE_*` var is missing.
+- `src/auth/AuthContext.ts` + `src/auth/AuthProvider.tsx` — split so oxlint's
+  `react/only-export-components` stays quiet. Single `onAuthStateChange`
+  subscription; profile fetch with one delayed retry for the sign-up trigger race.
+- `src/lib/scoreStore.ts` — `submitRoundScore` / `fetchBestScore`, Supabase when
+  signed in (always insert a row, compare to previous best) and delegating to
+  `lib/highScore.ts` when not. Phase 1's "strictly more correct" high-score metric
+  kept.
+- `src/game/useGameRound.ts` — the time-up path moved out of the interval callback
+  into a `phase === 'roundOver'`-keyed effect with a `submittedRef` guard and a
+  `cancelled` flag; `userRef` mirrors auth like the existing `scoreRef`.
+  `RoundResult` type changed to `{ isNewHighScore, bestCorrect, bestTotal,
+  saveFailed? }`.
+- `src/components/ResultModal.tsx` — `pending` ("All-time best: …" while the async
+  save is in flight) and `saveFailed` ("Couldn't save to your account") props.
+- Router: `App.tsx` is now the route table (`/` game, `/leaderboard`, `*` →
+  redirect) under a shared `AppLayout` (header with nav + the Sign in with Google /
+  avatar + Sign out control). Phase 1's screen moved verbatim into
+  `src/pages/GamePage.tsx`; new `src/pages/LeaderboardPage.tsx` (shows a
+  "Sign in to see the leaderboard" gate when signed out; only queries once a
+  session exists).
+- `.env.example` committed; `!.env.example` negation added to `.gitignore` (the
+  existing `.env.*` line would otherwise ignore it); `.env` stays untracked.
+- `src/lib/database.types.ts` hand-written to match the migration (no linked project
+  yet to run `supabase gen types`), with a header comment on how to regenerate.
+
+**Needed fixing:**
+- `tsc` resolved every `game_scores` query to `never` (insert payload typed
+  `never[]`, `.select()` rows typed `never`). Cause: the hand-written `leaderboard`
+  view type was missing `Relationships: []`, which `@supabase/postgrest-js`'s
+  `GenericView` requires — one malformed view made the whole schema fail the
+  `GenericSchema` constraint. Added `Relationships: []` to the view; build green.
+- oxlint flagged `set-state-in-effect` on the profile effect's synchronous
+  `setProfile(null)` for the signed-out case. Moved that branch inside the async
+  `load()` function so it no longer runs synchronously during the effect.
+
+**Verified:**
+- `npm run lint` clean, `npm run build` (`tsc -b && vite build`) clean.
+- Playwright (installed with `--no-save`, removed after) against the dev server with
+  dummy `.env`: home renders the game + header sign-in button with no page errors;
+  `/leaderboard` while signed out shows the heading + the sign-in gate with no fatal
+  JS; header nav moves between `/` and `/leaderboard`; an unknown route redirects to
+  `/`.
+- With `.env` removed, the app throws the expected named
+  "Missing VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY" error (positive test of the
+  loud-fail guard).
+- Not verifiable here (needs Jacob's real Supabase project + Google OAuth): the
+  sign-in round trip, `profiles` trigger population, a signed-in round inserting a
+  `game_scores` row, best-score persistence across reload from Supabase, and the
+  leaderboard ordering with 2+ users. Left for the manual walkthrough.
+
+**Rough time:** ~1 session. Most of it in planning/review and one clarification
+detour explaining what a router is; the build itself was quick, with the two fixes
+above found by lint/build rather than in the browser.

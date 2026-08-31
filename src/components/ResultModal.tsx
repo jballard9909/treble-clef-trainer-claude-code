@@ -4,6 +4,8 @@ interface ResultModalProps {
   total: number;
   bestScore: number;
   isNewHighScore: boolean;
+  pending?: boolean;
+  saveFailed?: boolean;
   onPlayAgain: () => void;
 }
 
@@ -13,6 +15,8 @@ export function ResultModal({
   total,
   bestScore,
   isNewHighScore,
+  pending = false,
+  saveFailed = false,
   onPlayAgain,
 }: ResultModalProps) {
   if (!open) return null;
@@ -20,7 +24,7 @@ export function ResultModal({
   return (
     <div className="absolute inset-0 flex items-center justify-center bg-slate-900/50">
       <div className="w-full max-w-sm rounded-xl bg-white p-6 text-center shadow-lg">
-        {isNewHighScore && (
+        {isNewHighScore && !pending && (
           <p className="mb-2 text-lg font-bold text-amber-500">
             New high score!
           </p>
@@ -29,7 +33,14 @@ export function ResultModal({
         <p className="mt-4 text-lg text-slate-700">
           Score: {correct}/{total}
         </p>
-        <p className="text-slate-500">All-time best: {bestScore}</p>
+        <p className="text-slate-500">
+          {pending ? 'All-time best: …' : `All-time best: ${bestScore}`}
+        </p>
+        {saveFailed && (
+          <p className="mt-2 text-sm text-slate-400">
+            Couldn't save to your account
+          </p>
+        )}
         <button
           type="button"
           onClick={onPlayAgain}

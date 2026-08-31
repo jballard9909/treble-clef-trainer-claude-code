@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { type AnswerPitch, type Note, getRandomNote, isCorrectAnswer } from './notes';
-import { saveHighScoreIfBetter, type HighScore } from '../lib/highScore';
+import { useAuth } from '../auth/AuthContext';
+import { submitRoundScore, type SubmitResult } from '../lib/scoreStore';
 import { ROUND_SECONDS } from './constants';
 
 type Phase = 'idle' | 'playing' | 'roundOver';
@@ -10,12 +11,11 @@ interface Score {
   total: number;
 }
 
-interface RoundResult {
-  bestScore: HighScore;
-  isNewHighScore: boolean;
-}
+type RoundResult = SubmitResult & { saveFailed?: boolean };
 
 export function useGameRound() {
+  const { user } = useAuth();
+
   const [phase, setPhase] = useState<Phase>('idle');
   const [currentNote, setCurrentNote] = useState<Note>(() => getRandomNote());
   const [score, setScore] = useState<Score>({ correct: 0, total: 0 });
@@ -25,10 +25,16 @@ export function useGameRound() {
 
   const wrongFlashTimeoutRef = useRef<number | null>(null);
   const scoreRef = useRef(score);
+  const userRef = useRef(user);
+  const submittedRef = useRef(false);
 
   useEffect(() => {
     scoreRef.current = score;
   }, [score]);
+
+  useEffect(() => {
+    userRef.current = user;
+  }, [user]);
 
   useEffect(() => {
     if (phase !== 'playing') return;
@@ -41,13 +47,41 @@ export function useGameRound() {
       );
       setTimeRemaining(remaining);
       if (remaining === 0) {
+        window.clearInterval(id);
         setPhase('roundOver');
-        const { isNewHighScore, highScore } = saveHighScoreIfBetter(scoreRef.current);
-        setRoundResult({ isNewHighScore, bestScore: highScore });
       }
     }, 250);
 
     return () => window.clearInterval(id);
+  }, [phase]);
+
+  // Persist the finished round once. Runs after the timer flips to 'roundOver'
+  // so the async save lives outside the interval callback. submittedRef guards
+  // against a second submission from a StrictMode re-invoke or re-render.
+  useEffect(() => {
+    if (phase !== 'roundOver' || submittedRef.current) return;
+    submittedRef.current = true;
+
+    let cancelled = false;
+    submitRoundScore(scoreRef.current, userRef.current)
+      .then((result) => {
+        if (!cancelled) setRoundResult(result);
+      })
+      .catch((err) => {
+        console.error('Failed to save round score', err);
+        if (!cancelled) {
+          setRoundResult({
+            isNewHighScore: false,
+            bestCorrect: scoreRef.current.correct,
+            bestTotal: scoreRef.current.total,
+            saveFailed: true,
+          });
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
   }, [phase]);
 
   useEffect(() => {
@@ -64,6 +98,7 @@ export function useGameRound() {
     setTimeRemaining(ROUND_SECONDS);
     setIsWrongFlash(false);
     setRoundResult(null);
+    submittedRef.current = false;
     setPhase('playing');
   }
 
@@ -73,6 +108,7 @@ export function useGameRound() {
     setTimeRemaining(ROUND_SECONDS);
     setIsWrongFlash(false);
     setRoundResult(null);
+    submittedRef.current = false;
     setPhase('idle');
   }
 
