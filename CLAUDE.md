@@ -17,6 +17,9 @@ the Lovable repo — build from this spec so the comparison is honest.
 - Auth: Google sign-in via Supabase. Profiles table auto-filled from Google name/avatar.
 - Later phase: Google Classroom sync (teacher sees classes + rosters). Not in phase 1 or 2.
 
+## App Design
+- Visual design: this is for elementary and middle school music students. It should feel like a game, not a form: warm, high-contrast, large touch targets, a bit of playfulness in the feedback. Avoid generic Tailwind grey.
+
 ## Stack (decided — don't relitigate)
 - Vite + React 19 + TypeScript. Tailwind v4. shadcn/ui only if it saves real time.
 - React Router (or TanStack Router if you prefer — your call, say which and why).
@@ -27,7 +30,7 @@ the Lovable repo — build from this spec so the comparison is honest.
 1. Game only, no backend. Playable in the browser, localStorage high score.
 2. Supabase: auth (Google), profiles, game_scores, leaderboard page. Write SQL as files in
    supabase/migrations/ so the schema is version-controlled.
-3. Google Classroom OAuth + classes/rosters.
+3. Teacher-created classes with join codes for students.
 
 ## Rules
 - .gitignore must include .env from the first commit. Never commit keys.
