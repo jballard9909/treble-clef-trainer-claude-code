@@ -9,6 +9,7 @@ the Lovable repo — build from this spec so the comparison is honest.
 - 60-second round: a treble-clef note is shown on a staff; player names it. Score = correct/total.
 - Notes: natural notes only, range A3 to C6 (two ledger lines below to two above the staff).
   Answer buttons: C C# D D# E F F# G G# A A# B (12 buttons; sharps are always wrong).
+  The A-G keys on a keyboard also answer; sharps are button-only.
 - Wrong answer: keep the same note, show a brief "Wrong, try again" flash (~1s), count it in total.
 - Correct answer: new random note, never the same as the previous one.
 - Personal best: stored in Supabase when signed in, localStorage when not.

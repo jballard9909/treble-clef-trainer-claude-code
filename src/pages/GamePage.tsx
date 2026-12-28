@@ -5,6 +5,7 @@ import { ScoreHud } from '../components/ScoreHud';
 import { Staff } from '../components/Staff';
 import { StartScreen } from '../components/StartScreen';
 import { WrongFlash } from '../components/WrongFlash';
+import { useAnswerKeys } from '../game/useAnswerKeys';
 import { useGameRound } from '../game/useGameRound';
 
 export function GamePage() {
@@ -19,6 +20,8 @@ export function GamePage() {
     returnToIdle,
     handleAnswer,
   } = useGameRound();
+
+  useAnswerKeys(handleAnswer, phase === 'playing');
 
   return (
     <div className="flex flex-col items-center justify-center gap-4 p-4">

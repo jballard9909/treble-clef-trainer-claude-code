@@ -18,6 +18,12 @@ const LETTER_STEP: Record<NaturalLetter, number> = {
 
 const NATURAL_LETTERS = Object.keys(LETTER_STEP) as NaturalLetter[];
 
+/** The natural note for a keyboard key (either case), or null if it isn't one. */
+export function toNaturalLetter(key: string): NaturalLetter | null {
+  const upper = key.toUpperCase();
+  return NATURAL_LETTERS.find((letter) => letter === upper) ?? null;
+}
+
 export function diatonicIndex(note: Note): number {
   return note.octave * 7 + LETTER_STEP[note.letter];
 }
