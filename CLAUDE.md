@@ -13,9 +13,16 @@ the Lovable repo — build from this spec so the comparison is honest.
 - Correct answer: new random note, never the same as the previous one.
 - Personal best: stored in Supabase when signed in, localStorage when not.
 - Result modal at time-up: your score, all-time best, "New high score!" if beaten, Play again.
-- Global leaderboard page: best score per user, ranked by correct desc, then accuracy desc.
-- Auth: Google sign-in via Supabase. Profiles table auto-filled from Google name/avatar.
-- Later phase: Google Classroom sync (teacher sees classes + rosters). Not in phase 1 or 2.
+- Teachers sign in with Google (any personal account) via Supabase and create classes. Profiles
+  are auto-filled from Google and readable only by their owner.
+- Students need no account: class code + nickname, backed by a Supabase anonymous session.
+  Remembered in the same browser only. `class_members.pin` is reserved for a future rejoin feature.
+- Leaderboards: one per class, plus a global one showing nickname + class name. Best class score per
+  player, ranked by correct desc, then accuracy desc. Only people in (or owning) at least one class
+  can read them, enforced in RLS.
+- Teachers can rename/hide nicknames, remove students and delete scores, in their own classes only.
+- Scores are capped at 150 correct per round by a database check constraint.
+- No Google Classroom integration (dropped: no access to the school's Google setup).
 
 ## App Design
 - Visual design: this is for elementary and middle school music students. It should feel like a game, not a form: warm, high-contrast, large touch targets, a bit of playfulness in the feedback. Avoid generic Tailwind grey.
