@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
-import type { Profile } from '../lib/database.types';
+import type { Profile } from '../lib/models';
 import { AuthContext, type AuthState } from './AuthContext';
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -25,10 +25,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => sub.subscription.unsubscribe();
   }, []);
 
+  const isAnonymous = session?.user?.is_anonymous ?? false;
+
+  // Students have no profile row, so only look one up for Google users.
+  const profileUserId = isAnonymous ? undefined : session?.user?.id;
+
   // Load the profile row for the current user. One delayed retry covers the race
   // where the sign-up trigger hasn't committed the row yet on first sign-in.
   useEffect(() => {
-    const userId = session?.user?.id;
+    const userId = profileUserId;
     let cancelled = false;
 
     async function load(attempt: number) {
@@ -61,7 +66,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [session?.user?.id]);
+  }, [profileUserId]);
 
   const signIn = useCallback(async () => {
     await supabase.auth.signInWithOAuth({
@@ -74,16 +79,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await supabase.auth.signOut();
   }, []);
 
+  const ensureStudentSession = useCallback(async () => {
+    const { data: existing } = await supabase.auth.getSession();
+    if (existing.session) return existing.session.user;
+
+    const { data, error } = await supabase.auth.signInAnonymously();
+    if (error) throw error;
+    if (!data.user) throw new Error('Anonymous sign-in returned no user');
+    return data.user;
+  }, []);
+
   const value = useMemo<AuthState>(
     () => ({
       session,
       user: session?.user ?? null,
       profile,
       loading,
+      isAnonymous,
       signIn,
       signOut,
+      ensureStudentSession,
     }),
-    [session, profile, loading, signIn, signOut],
+    [session, profile, loading, isAnonymous, signIn, signOut, ensureStudentSession],
   );
 
   return <AuthContext value={value}>{children}</AuthContext>;

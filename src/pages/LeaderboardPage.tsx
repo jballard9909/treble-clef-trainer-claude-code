@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useAuth } from '../auth/AuthContext';
 import { supabase } from '../lib/supabase';
-import type { LeaderboardRow } from '../lib/database.types';
+import type { LeaderboardRow } from '../lib/models';
 
 type LoadState =
   | { status: 'loading' }
@@ -31,6 +31,7 @@ export function LeaderboardPage() {
     supabase
       .from('leaderboard')
       .select('*')
+      .overrideTypes<LeaderboardRow[], { merge: false }>()
       .then(({ data, error }) => {
         if (cancelled) return;
         if (error) {
@@ -92,19 +93,8 @@ export function LeaderboardPage() {
               <tr key={row.user_id} className="border-b border-slate-100">
                 <td className="py-2 pr-2 text-slate-500">{i + 1}</td>
                 <td className="py-2 pr-2">
-                  <div className="flex items-center gap-2">
-                    {row.avatar_url && (
-                      <img
-                        src={row.avatar_url}
-                        alt=""
-                        className="h-7 w-7 rounded-full"
-                        referrerPolicy="no-referrer"
-                      />
-                    )}
-                    <span className="text-slate-800">
-                      {row.full_name ?? 'Anonymous'}
-                    </span>
-                  </div>
+                  <span className="text-slate-800">{row.display_name}</span>
+                  <span className="block text-sm text-slate-500">{row.class_name}</span>
                 </td>
                 <td className="py-2 pr-2 text-right font-semibold text-slate-800">
                   {row.correct}

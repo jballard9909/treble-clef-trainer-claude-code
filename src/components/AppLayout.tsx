@@ -1,5 +1,7 @@
 import { NavLink, Outlet } from 'react-router';
 import { useAuth } from '../auth/AuthContext';
+import { useSwitchPlayer } from '../auth/useSwitchPlayer';
+import { useClasses } from '../classes/ClassContext';
 
 const navLinkClass = ({ isActive }: { isActive: boolean }) =>
   isActive
@@ -7,13 +9,32 @@ const navLinkClass = ({ isActive }: { isActive: boolean }) =>
     : 'text-slate-500 hover:text-slate-800';
 
 function AuthControl() {
-  const { user, profile, loading, signIn, signOut } = useAuth();
+  const { user, profile, loading, isAnonymous, signIn, signOut } = useAuth();
+  const { activeClass, loading: classesLoading } = useClasses();
+  const switchPlayer = useSwitchPlayer();
 
-  if (loading) {
+  if (loading || (isAnonymous && classesLoading)) {
     return <div className="h-8 w-24" aria-hidden />;
   }
 
-  if (user) {
+  if (isAnonymous && activeClass) {
+    return (
+      <div className="flex items-center gap-2">
+        <span className="rounded-full bg-amber-200 px-3 py-1 font-bold text-amber-950">
+          {activeClass.displayName}
+        </span>
+        <button
+          type="button"
+          onClick={() => void switchPlayer()}
+          className="min-h-11 px-2 font-semibold text-amber-950 underline"
+        >
+          Not you?
+        </button>
+      </div>
+    );
+  }
+
+  if (user && !isAnonymous) {
     return (
       <div className="flex items-center gap-2">
         {profile?.avatar_url && (
@@ -44,7 +65,7 @@ function AuthControl() {
       onClick={() => void signIn()}
       className="rounded-md bg-slate-800 px-3 py-1.5 text-sm font-semibold text-white hover:bg-slate-700"
     >
-      Sign in with Google
+      Teacher sign in
     </button>
   );
 }
@@ -52,14 +73,17 @@ function AuthControl() {
 export function AppLayout() {
   return (
     <div className="min-h-screen flex flex-col bg-slate-50">
-      <header className="flex items-center justify-between border-b border-slate-200 bg-white px-4 py-3">
-        <nav className="flex items-center gap-4">
+      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-white px-4 py-3">
+        <nav className="flex flex-wrap items-center gap-x-4 gap-y-1">
           <span className="font-bold text-slate-800">Treble Clef Trainer</span>
           <NavLink to="/" end className={navLinkClass}>
             Play
           </NavLink>
           <NavLink to="/leaderboard" className={navLinkClass}>
             Leaderboard
+          </NavLink>
+          <NavLink to="/join" className={navLinkClass}>
+            Join a class
           </NavLink>
         </nav>
         <AuthControl />

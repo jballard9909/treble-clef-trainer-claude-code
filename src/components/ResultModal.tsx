@@ -38,7 +38,7 @@ export function ResultModal({
         </p>
         {saveFailed && (
           <p className="mt-2 text-sm text-slate-400">
-            Couldn't save to your account
+            Couldn't save this score
           </p>
         )}
         <button

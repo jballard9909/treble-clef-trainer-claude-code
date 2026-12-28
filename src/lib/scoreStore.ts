@@ -41,11 +41,13 @@ export async function fetchBestScore(
 /**
  * Record a completed round. Signed in -> insert a game_scores row and compare
  * against the previous best. Signed out -> localStorage via highScore.ts.
+ * classId puts the round on that class's leaderboard; null keeps it personal.
  * "New high score" uses the Phase 1 metric: strictly more correct (ties don't win).
  */
 export async function submitRoundScore(
   score: RoundScore,
   user: User | null,
+  classId: string | null,
 ): Promise<SubmitResult> {
   if (!user) {
     const { isNewHighScore, highScore } = saveHighScoreIfBetter(score);
@@ -60,6 +62,7 @@ export async function submitRoundScore(
 
   const { error } = await supabase.from('game_scores').insert({
     user_id: user.id,
+    class_id: classId,
     correct: score.correct,
     total: score.total,
   });

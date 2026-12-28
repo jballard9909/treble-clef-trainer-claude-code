@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { type AnswerPitch, type Note, getRandomNote, isCorrectAnswer } from './notes';
 import { useAuth } from '../auth/AuthContext';
+import { useClasses } from '../classes/ClassContext';
 import { submitRoundScore, type SubmitResult } from '../lib/scoreStore';
 import { ROUND_SECONDS } from './constants';
 
@@ -15,6 +16,8 @@ type RoundResult = SubmitResult & { saveFailed?: boolean };
 
 export function useGameRound() {
   const { user } = useAuth();
+  const { activeClass } = useClasses();
+  const classId = activeClass?.classId ?? null;
 
   const [phase, setPhase] = useState<Phase>('idle');
   const [currentNote, setCurrentNote] = useState<Note>(() => getRandomNote());
@@ -26,6 +29,7 @@ export function useGameRound() {
   const wrongFlashTimeoutRef = useRef<number | null>(null);
   const scoreRef = useRef(score);
   const userRef = useRef(user);
+  const classIdRef = useRef(classId);
   const submittedRef = useRef(false);
 
   useEffect(() => {
@@ -35,6 +39,10 @@ export function useGameRound() {
   useEffect(() => {
     userRef.current = user;
   }, [user]);
+
+  useEffect(() => {
+    classIdRef.current = classId;
+  }, [classId]);
 
   useEffect(() => {
     if (phase !== 'playing') return;
@@ -63,7 +71,7 @@ export function useGameRound() {
     submittedRef.current = true;
 
     let cancelled = false;
-    submitRoundScore(scoreRef.current, userRef.current)
+    submitRoundScore(scoreRef.current, userRef.current, classIdRef.current)
       .then((result) => {
         if (!cancelled) setRoundResult(result);
       })

@@ -1,4 +1,5 @@
 import { AnswerButtons } from '../components/AnswerButtons';
+import { ClassBar } from '../components/ClassBar';
 import { ResultModal } from '../components/ResultModal';
 import { ScoreHud } from '../components/ScoreHud';
 import { Staff } from '../components/Staff';
@@ -20,7 +21,8 @@ export function GamePage() {
   } = useGameRound();
 
   return (
-    <div className="flex items-center justify-center p-4">
+    <div className="flex flex-col items-center justify-center gap-4 p-4">
+      <ClassBar disabled={phase !== 'idle'} />
       <div className="relative w-full max-w-md space-y-4">
         <ScoreHud correct={score.correct} total={score.total} timeRemaining={timeRemaining} />
         <Staff note={currentNote} />
