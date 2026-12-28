@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
 import type { Profile } from '../lib/models';
+import { signInLocalTeacher } from './localTeacher';
 import { AuthContext, type AuthState } from './AuthContext';
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -69,6 +70,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [profileUserId]);
 
   const signIn = useCallback(async () => {
+    if (import.meta.env.MODE === 'localdb') {
+      await signInLocalTeacher();
+      return;
+    }
     await supabase.auth.signInWithOAuth({
       provider: 'google',
       options: { redirectTo: window.location.origin },

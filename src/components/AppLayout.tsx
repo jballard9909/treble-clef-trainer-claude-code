@@ -71,6 +71,8 @@ function AuthControl() {
 }
 
 export function AppLayout() {
+  const { user, isAnonymous } = useAuth();
+
   return (
     <div className="min-h-screen flex flex-col bg-slate-50">
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-white px-4 py-3">
@@ -85,6 +87,11 @@ export function AppLayout() {
           <NavLink to="/join" className={navLinkClass}>
             Join a class
           </NavLink>
+          {user && !isAnonymous && (
+            <NavLink to="/teach" className={navLinkClass}>
+              My classes
+            </NavLink>
+          )}
         </nav>
         <AuthControl />
       </header>
