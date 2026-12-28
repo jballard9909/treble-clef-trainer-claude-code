@@ -1,112 +1,173 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router';
 import { useAuth } from '../auth/AuthContext';
-import { supabase } from '../lib/supabase';
-import type { LeaderboardRow } from '../lib/models';
+import { useClasses } from '../classes/ClassContext';
+import { LeaderboardTable } from '../components/LeaderboardTable';
+import {
+  errorClass,
+  primaryButtonClass,
+  secondaryButtonClass,
+} from '../components/styles';
+import { fetchMyClasses, type TeacherClass } from '../lib/teacherClasses';
 
-type LoadState =
-  | { status: 'loading' }
-  | { status: 'error'; message: string }
-  | { status: 'ready'; rows: LeaderboardRow[] };
+type Tab = 'class' | 'everyone';
 
-function accuracyPct(row: LeaderboardRow): number {
-  if (row.accuracy != null) return row.accuracy;
-  return row.total > 0 ? row.correct / row.total : 0;
-}
-
-// Final ranking per the spec: correct desc, then accuracy desc.
-function rank(a: LeaderboardRow, b: LeaderboardRow): number {
-  if (b.correct !== a.correct) return b.correct - a.correct;
-  return accuracyPct(b) - accuracyPct(a);
-}
-
-export function LeaderboardPage() {
-  const { user, loading: authLoading, signIn } = useAuth();
-  const [state, setState] = useState<LoadState>({ status: 'loading' });
+/** Classes a teacher owns; they can view these boards without joining. */
+function useOwnedClasses(teacherId: string | null) {
+  const [result, setResult] = useState<{
+    teacherId: string;
+    classes: TeacherClass[];
+    failed: boolean;
+  } | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    if (!user) return;
-
+    if (!teacherId) return;
     let cancelled = false;
-
-    supabase
-      .from('leaderboard')
-      .select('*')
-      .overrideTypes<LeaderboardRow[], { merge: false }>()
-      .then(({ data, error }) => {
-        if (cancelled) return;
-        if (error) {
-          setState({ status: 'error', message: error.message });
-          return;
-        }
-        const rows = [...(data ?? [])].sort(rank);
-        setState({ status: 'ready', rows });
-      });
-
+    fetchMyClasses().then(
+      (classes) => {
+        if (!cancelled) setResult({ teacherId, classes, failed: false });
+      },
+      (err: unknown) => {
+        console.error('Failed to load owned classes', err);
+        if (!cancelled) setResult({ teacherId, classes: [], failed: true });
+      },
+    );
     return () => {
       cancelled = true;
     };
-  }, [user]);
+  }, [teacherId, attempt]);
 
-  return (
-    <div className="mx-auto max-w-2xl p-4">
-      <h1 className="mb-4 text-2xl font-bold text-slate-800">Leaderboard</h1>
+  const current = teacherId && result?.teacherId === teacherId ? result : null;
+  return {
+    classes: current?.classes ?? [],
+    loading: teacherId !== null && !current,
+    failed: current?.failed ?? false,
+    retry: () => setAttempt((n) => n + 1),
+  };
+}
 
-      {authLoading && <p className="text-slate-500">Loading…</p>}
+export function LeaderboardPage() {
+  const { user, isAnonymous } = useAuth();
+  const { memberships, activeClass, loading, loadFailed, reload } = useClasses();
+  const owned = useOwnedClasses(user && !isAnonymous ? user.id : null);
 
-      {!authLoading && !user && (
-        <div className="text-slate-600">
-          <p className="mb-3">Sign in to see the leaderboard.</p>
+  const [tab, setTab] = useState<Tab>('class');
+  const [pickedId, setPickedId] = useState<string | null>(null);
+
+  // Joined classes first, then owned ones the teacher hasn't also joined.
+  const options = [
+    ...memberships.map((m) => ({ id: m.classId, name: m.className })),
+    ...owned.classes.filter((c) => !memberships.some((m) => m.classId === c.id)),
+  ];
+  const shown =
+    options.find((o) => o.id === pickedId) ??
+    options.find((o) => o.id === activeClass?.classId) ??
+    options[0];
+
+  function renderBody() {
+    if (loading || owned.loading) return <p className="text-center text-lg">Loading…</p>;
+
+    if (loadFailed || owned.failed) {
+      return (
+        <div role="alert" className={errorClass}>
+          We couldn't load your classes.{' '}
           <button
             type="button"
-            onClick={() => void signIn()}
-            className="rounded-md bg-slate-800 px-3 py-1.5 text-sm font-semibold text-white hover:bg-slate-700"
+            onClick={() => {
+              void reload();
+              owned.retry();
+            }}
+            className={secondaryButtonClass}
           >
-            Sign in with Google
+            Try again
           </button>
         </div>
-      )}
+      );
+    }
 
-      {!authLoading && user && state.status === 'loading' && (
-        <p className="text-slate-500">Loading…</p>
-      )}
+    if (!user || !shown) {
+      return (
+        <div className="text-center text-lg">
+          <p>Join a class to see the leaderboards!</p>
+          <Link
+            to="/join"
+            className={`${primaryButtonClass} mt-4 inline-flex items-center`}
+          >
+            Join a class
+          </Link>
+          <p className="mt-4">
+            Teacher?{' '}
+            <Link to="/teach" className="font-bold underline">
+              Create a class
+            </Link>
+          </p>
+        </div>
+      );
+    }
 
-      {!authLoading && user && state.status === 'error' && (
-        <p className="text-red-600">Couldn't load the leaderboard: {state.message}</p>
-      )}
+    const boardId = tab === 'class' ? shown.id : null;
+    return (
+      <>
+        <div className="mb-4 grid grid-cols-2 gap-2">
+          {(
+            [
+              ['class', 'My class'],
+              ['everyone', 'Everyone'],
+            ] as const
+          ).map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={tab === value}
+              onClick={() => setTab(value)}
+              className={`min-h-14 rounded-2xl border-2 border-orange-700 text-xl font-black ${
+                tab === value
+                  ? 'bg-orange-700 text-white'
+                  : 'bg-white text-amber-950 hover:bg-amber-50'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
 
-      {!authLoading && user && state.status === 'ready' && state.rows.length === 0 && (
-        <p className="text-slate-500">No scores yet. Be the first!</p>
-      )}
+        {tab === 'class' &&
+          (options.length > 1 ? (
+            <label className="mb-3 flex items-center justify-center gap-2 text-lg font-bold">
+              Class
+              <select
+                value={shown.id}
+                onChange={(e) => setPickedId(e.target.value)}
+                className="min-h-11 min-w-0 rounded-xl border-2 border-amber-700 bg-white px-3"
+              >
+                {options.map((o) => (
+                  <option key={o.id} value={o.id}>
+                    {o.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : (
+            <h2 className="mb-3 break-words text-center text-2xl font-black">{shown.name}</h2>
+          ))}
+        {tab === 'everyone' && (
+          <h2 className="mb-3 text-center text-2xl font-black">Top 100 players</h2>
+        )}
 
-      {!authLoading && user && state.status === 'ready' && state.rows.length > 0 && (
-        <table className="w-full text-left">
-          <thead>
-            <tr className="border-b border-slate-200 text-sm text-slate-500">
-              <th className="py-2 pr-2 font-medium">#</th>
-              <th className="py-2 pr-2 font-medium">Player</th>
-              <th className="py-2 pr-2 text-right font-medium">Correct</th>
-              <th className="py-2 text-right font-medium">Accuracy</th>
-            </tr>
-          </thead>
-          <tbody>
-            {state.rows.map((row, i) => (
-              <tr key={row.user_id} className="border-b border-slate-100">
-                <td className="py-2 pr-2 text-slate-500">{i + 1}</td>
-                <td className="py-2 pr-2">
-                  <span className="text-slate-800">{row.display_name}</span>
-                  <span className="block text-sm text-slate-500">{row.class_name}</span>
-                </td>
-                <td className="py-2 pr-2 text-right font-semibold text-slate-800">
-                  {row.correct}
-                </td>
-                <td className="py-2 text-right text-slate-600">
-                  {Math.round(accuracyPct(row) * 100)}%
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
+        <LeaderboardTable
+          key={`${user.id}:${boardId}`}
+          classId={boardId}
+          currentUserId={user.id}
+        />
+      </>
+    );
+  }
+
+  return (
+    <div className="mx-auto max-w-2xl p-4 text-amber-950">
+      <h1 className="mb-4 text-center text-4xl font-black">Leaderboard</h1>
+      <div className="rounded-3xl bg-amber-100 p-3 shadow-lg sm:p-6">{renderBody()}</div>
     </div>
   );
 }

@@ -34,9 +34,9 @@ export function RosterRow({
       {draft === null ? (
         <div className="flex flex-wrap items-baseline justify-between gap-x-4">
           <span className="min-w-0 break-words text-xl font-black">
-            {entry.nickname}
+            {entry.nickname}{' '}
             {entry.hidden && (
-              <span className="ml-2 rounded-full bg-amber-200 px-2 py-0.5 text-sm font-bold">
+              <span className="ml-1 rounded-full bg-amber-200 px-2 py-0.5 text-sm font-bold">
                 Hidden from players
               </span>
             )}
