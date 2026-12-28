@@ -174,3 +174,39 @@ grant were tightened from `anon` to `authenticated` and the page got a sign-in g
 **Rough time:** ~1 session. Most of it in planning/review and one clarification
 detour explaining what a router is; the build itself was quick, with the two fixes
 above found by lint/build rather than in the browser.
+
+## 2026-12-28 — Phase 3 (steps 1-5 of 6): classes with join codes
+
+**Asked:** Replace the Google Classroom idea with teacher-created classes that students join
+by code, Blooket-style, with no student accounts. Mid-session addition: answer with the A-G keys.
+
+**Planning:** Teachers keep Google sign-in; students get Supabase anonymous sessions. Jacob
+chose nicknames, same-browser memory (with an unused `pin` column for later), and class +
+global boards with RLS guardrails. Planning also turned up two risks: Phase 2's policies
+would have let anonymous students read every profile and score, and Supabase's default limit
+of 30 anonymous sign-ins per hour per IP could lock out a school.
+
+**Built:** classes migration + 35 database tests; join page and class-tagged scores; keyboard
+answers; teacher pages (create, code, rename/hide/remove, delete scores); class and global
+leaderboard tabs. `npm run dev:local` runs the app against local Supabase with a test teacher.
+
+**Needed fixing:**
+- The plan capped scores at 90 correct. Jacob has scored 120+, so it became 150.
+- Docker wasn't connected to WSL; Jacob turned on the integration in Docker Desktop.
+- Claude first said teacher sign-in couldn't be tried locally, then added the test teacher.
+- "You!" and "Hidden from players" labels ran into the name with no space for screen readers.
+- Long nicknames were cramped on phone-width leaderboards.
+
+**Verified (local Supabase only):** lint, build, 35 database tests, and Playwright runs of the
+student, keyboard, teacher and leaderboard flows.
+
+**Not done yet (step 6), in this order:**
+1. `npx supabase login`, then `npx supabase link` from the project folder.
+2. Check which migrations the hosted database already has, review, then `npx supabase db push`.
+3. Only after the push: enable anonymous sign-ins in the dashboard and raise their limit to
+   about 300 per hour per IP.
+4. Walk through it with real Google sign-in. Check that the leaderboard medals display.
+
+Until step 6 is done, use `npm run dev:local`; plain `npm run dev` doesn't match the hosted database.
+
+**Rough time:** 1 session so far.
