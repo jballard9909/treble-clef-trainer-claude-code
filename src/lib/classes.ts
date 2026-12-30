@@ -16,17 +16,31 @@ export async function fetchMemberships(userId: string): Promise<Membership[]> {
   }));
 }
 
+// Older Supabase API versions sometimes reject a login token that was only just
+// issued. The request is refused before it runs, so sending it again is safe.
+const TOKEN_REJECTED = 'PGRST303';
+const JOIN_RETRY_DELAYS_MS = [1000, 2000];
+
 /** Joins the class and returns its id. Needs a session (see ensureStudentSession). */
 export async function joinClassByCode(
   code: string,
   nickname: string,
 ): Promise<string> {
-  const { data, error } = await supabase.rpc('join_class', {
-    p_code: code,
-    p_nickname: nickname,
-  });
-  if (error) throw error;
-  return data;
+  for (let attempt = 0; ; attempt++) {
+    const { data, error, status } = await supabase.rpc('join_class', {
+      p_code: code,
+      p_nickname: nickname,
+    });
+    if (!error) return data;
+
+    if (error.code !== TOKEN_REJECTED || attempt >= JOIN_RETRY_DELAYS_MS.length) {
+      // joinErrorMessage needs the status, which isn't part of the error itself.
+      throw Object.assign(error, { status });
+    }
+    console.warn('New login token rejected, retrying join', error);
+    const delay = JOIN_RETRY_DELAYS_MS[attempt];
+    await new Promise((resolve) => setTimeout(resolve, delay));
+  }
 }
 
 /** Turns a failed join into something a student can act on. */
@@ -43,5 +57,9 @@ export function joinErrorMessage(err: unknown): string {
   if (status === 429) {
     return 'Lots of people are joining right now. Wait a minute, then try again.';
   }
-  return "We couldn't join the class. Check your internet and try again.";
+  // Supabase reports status 0 when the request never got a response.
+  if (status === 0) {
+    return "We couldn't join the class. Check your internet and try again.";
+  }
+  return 'Something went wrong on our end. Wait a few seconds and try again.';
 }
