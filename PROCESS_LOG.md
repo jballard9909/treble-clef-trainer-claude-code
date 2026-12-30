@@ -210,3 +210,45 @@ student, keyboard, teacher and leaderboard flows.
 Until step 6 is done, use `npm run dev:local`; plain `npm run dev` doesn't match the hosted database.
 
 **Rough time:** 1 session so far.
+
+## 2026-12-30: Phase 3 (step 6 of 6): hosted Supabase setup
+
+**Asked:** Continue from last session. Update the Supabase CLI, fix the npm audit findings, then
+get the app working against the hosted Supabase project.
+
+**Done:**
+- Supabase CLI 2.116.0 to 2.122.1. `npm audit fix` (no `--force`) cleared 3 findings by updating
+  Vite, React Router and source-map-js.
+- Linked the hosted project and pushed both migrations. Phase 2's had never been applied there.
+- Jacob set up Google sign-in, turned email sign-in off, and turned anonymous sign-ins on with a
+  higher rate limit, in that order after the push.
+- Joining a class now retries when Supabase rejects a brand-new login token, and only blames the
+  internet connection when the connection actually failed.
+
+**Needed fixing:**
+- `.env` held a secret key where the public one belongs, so it was also in the local `dist` build.
+  It never reached git. Jacob replaced it with the publishable key and deleted the old one.
+- The URL in `.env` had `/rest/v1/` on the end, which would have broken sign-in.
+- The first real student join failed with a 401 (`PGRST303`). The likely cause is a known bug in
+  older PostgREST versions (hosted was 14.5). Local tests missed it because local runs 16.5.
+  Upgrading the hosted project moved it to Postgres 17.12 and PostgREST 17.2.
+- The Phase 3 browser test scripts hadn't been kept, so Claude rewrote them, again outside the repo.
+
+**Verified:**
+- Local: lint, build, 35 database tests, 20 browser checks, and 6 checks of the join retry and
+  error messages using faked failures. The database tests ran before the join change, which
+  didn't touch the database.
+- Hosted: Jacob tested Google sign-in, creating a class, joining, playing and the leaderboards.
+  After the upgrade, a new student joined on the first try and the data and security rules were
+  intact.
+
+**Still open:**
+- Not deployed. The real web address will need adding in Google Cloud and Supabase.
+- `phase-3-classes` isn't merged into `main`, which is still at Phase 1.
+- Browser tests aren't saved in the repo.
+- The start screen, answer buttons, result pop-up and header still use the plain grey style that
+  the App Design section says to avoid.
+
+`npm run dev` now works against the hosted database. Use `npm run dev:local` for local testing.
+
+**Rough time:** 1 session.
